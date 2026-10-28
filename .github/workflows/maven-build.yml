@@ -9,6 +9,7 @@
 name: Maven Test and Build
 
 on:
+  workflow_call:
   push:
     branches:
       - master
@@ -20,10 +21,18 @@ permissions:
   contents: read
 
 jobs:
+  lint-workflows:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - name: Validate GitHub Actions workflows
+      uses: docker://rhysd/actionlint:1.7.12
+
   build:
 
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         java: ['17', '21', '25', '27']
 
