@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.glassfish.hk2.api.Filter;
+import org.glassfish.hk2.api.ServiceHandle;
 import org.glassfish.hk2.api.ServiceLocator;
 import org.glassfish.hk2.api.ServiceLocatorFactory;
 import org.glassfish.hk2.utilities.BuilderHelper;
@@ -23,6 +24,9 @@ import org.quartz.JobBuilder;
 import org.quartz.JobKey;
 import org.quartz.Scheduler;
 import org.quartz.spi.TriggerFiredBundle;
+
+import java.util.ArrayList;
+import java.util.List;
 
 public class Hk2JobFactoryTest {
 
@@ -85,6 +89,19 @@ public class Hk2JobFactoryTest {
         TriggerFiredBundle singleton = mock(TriggerFiredBundle.class);
         when(singleton.getJobDetail()).thenReturn(JobBuilder.newJob(ApplicationStopTestJob.class).build());
         assertSame(jobFactory.newJob(singleton, null), jobFactory.newJob(singleton, null));
+    }
+
+    @Test
+    public void skipsHandlesWithoutActiveDescriptor() {
+        List<ServiceHandle<?>> handles = new ArrayList<>();
+        handles.add(mock(ServiceHandle.class));
+        handles.addAll(locator.getAllServiceHandles(jobFilter));
+        ServiceLocator mixedLocator = mock(ServiceLocator.class);
+        when(mixedLocator.getAllServiceHandles(jobFilter)).thenReturn(handles);
+        TriggerFiredBundle bundle = mock(TriggerFiredBundle.class);
+        when(bundle.getJobDetail()).thenReturn(JobBuilder.newJob(ApplicationStartTestJob.class).build());
+
+        assertThat(new Hk2JobFactory(mixedLocator, jobFilter).newJob(bundle, null), is(instanceOf(ApplicationStartTestJob.class)));
     }
 
     @Test
