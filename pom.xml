@@ -17,7 +17,7 @@
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <closeTestReports>true</closeTestReports>
-        <awaitility.version>4.3.0</awaitility.version>
+        <awaitility.version>4.4.0</awaitility.version>
         <byte-buddy.version>1.18.17</byte-buddy.version>
         <c3p0.version>0.15.1</c3p0.version>
         <commons-lang3.version>3.22.0</commons-lang3.version>
