@@ -11,7 +11,13 @@ on:
             - "v*"
 
 jobs:
+    verify:
+        uses: ./.github/workflows/maven-build.yml
+        permissions:
+            contents: read
+
     publish:
+        needs: verify
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -36,7 +42,7 @@ jobs:
                       printf '%s\n' 'Invalid release tag: expected a non-SNAPSHOT release version' >&2
                       exit 1
                   fi
-                  ./mvnw --batch-mode versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+                  ./mvnw --batch-mode -ntp versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
 
             - name: Import GPG key
               env:
@@ -45,8 +51,18 @@ jobs:
                   printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
 
             - name: Publish to Maven Central
-              run: ./mvnw --batch-mode -Drelease deploy
+              run: ./mvnw --batch-mode -ntp -Drelease -Dgpg.bestPractices=true deploy
               env:
                   MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
                   MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
                   MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+
+            - name: Retain publishing verification reports
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+              with:
+                  name: release-verification
+                  path: |
+                      **/target/surefire-reports/
+                      **/target/site/jacoco/
+                  retention-days: 14

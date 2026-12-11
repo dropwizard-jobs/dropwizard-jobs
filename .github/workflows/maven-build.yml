@@ -9,6 +9,7 @@
 name: Maven Test and Build
 
 on:
+  workflow_call:
   push:
     branches:
       - master
@@ -20,10 +21,18 @@ permissions:
   contents: read
 
 jobs:
+  lint-workflows:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+    - name: Validate GitHub Actions workflows
+      uses: docker://rhysd/actionlint:1.7.12
+
   build:
 
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         java: ['17', '21', '25', '27']
 
@@ -36,4 +45,13 @@ jobs:
         distribution: 'temurin'
         cache: maven
     - name: Build with Maven
-      run: ./mvnw -B package --file pom.xml
+      run: ./mvnw -B -ntp clean verify
+    - name: Retain verification reports
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: verification-jdk-${{ matrix.java }}
+        path: |
+          **/target/surefire-reports/
+          **/target/site/jacoco/
+        retention-days: 14
