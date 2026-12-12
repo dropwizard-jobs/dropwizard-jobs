@@ -480,6 +480,57 @@ jobs:
   foobar: 10s
 ```
 
+## Testing
+
+Run the complete reactor, including real Quartz and DI/container integration tests:
+
+```bash
+./mvnw -B clean verify
+```
+
+All tests use the `*Test` suffix and run through Surefire. Classes run concurrently
+with a fixed pool of four threads; methods within each class run sequentially.
+Scheduler fixtures use isolated names and shut down their schedulers after each test.
+Tests that replace the shared metrics registry use the same resource lock.
+
+Test, setup and cleanup methods without their own `@Timeout` time out after 30 seconds.
+Timeouts run each method in a separate thread, so a stuck cleanup fails the test instead
+of blocking the build. Surefire stops a test JVM that runs longer than 300 seconds and
+writes a thread dump to `target/surefire-reports/*.dump`.
+
+For serial execution or a different concurrency limit:
+
+```bash
+./mvnw -B clean verify -Djunit.jupiter.execution.parallel.enabled=false
+./mvnw -B clean verify -Dtest.parallelism=2
+```
+
+To change the time limits, set `-Djunit.jupiter.execution.timeout.default=60s` or
+`-Dsurefire.timeout=600`. `-Dsurefire.timeout=0` removes the JVM limit.
+
+For a focused check:
+
+```bash
+./mvnw -B test -pl dropwizard-jobs-core -Dtest=JobManagerTest
+./mvnw -B verify -pl dropwizard-jobs-hk2 -am
+```
+
+`verify` generates Surefire XML reports and JaCoCo HTML/XML/CSV reports in each
+module's target directory. It requires 95% line coverage and 90% branch coverage in
+every module, without class exclusions. The parent `pom.xml` sets these floors, and
+modules do not override them.
+
+Coverage floors are regression guards, not substitutes for behavior assertions.
+Focused `test` runs write Surefire reports but do not generate JaCoCo reports or run
+the coverage checks. CI checks JDKs 17, 21, 25, and 27. When verification fails, CI
+generates the available JaCoCo reports and keeps them with the Surefire reports and
+the raw `jacoco.exec` files.
+
+The fast suite covers trigger replacement, scheduling errors, missed triggers and real
+Jersey/DI lifecycles with the in-memory RAMJobStore. It does not certify
+persistent-store restarts or distributed cluster failover against a database. Those
+scenarios require separately configured acceptance infrastructure.
+
 ## Thanks
 
 - The playframework 1.x for the idea of simple annotations at Job classes
