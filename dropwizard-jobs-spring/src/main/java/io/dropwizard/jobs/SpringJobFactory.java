@@ -6,6 +6,7 @@ import org.quartz.Scheduler;
 import org.quartz.SchedulerException;
 import org.quartz.spi.JobFactory;
 import org.quartz.spi.TriggerFiredBundle;
+import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.beans.factory.config.AutowireCapableBeanFactory;
 import org.springframework.context.ApplicationContext;
@@ -16,8 +17,8 @@ import java.lang.reflect.InvocationTargetException;
  * A Quartz {@link org.quartz.spi.JobFactory} implementation that integrates with Spring for dependency injection.
  * <p>
  * This factory creates job instances by first attempting to retrieve them from the Spring application context.
- * If a job class is not registered as a Spring bean, it falls back to creating the job via Spring's autowiring
- * capabilities, and finally via reflection if autowiring fails.
+ * If a job class is not registered as a Spring bean, Spring creates and autowires a new instance. Reflection is
+ * used only when the context cannot autowire beans. Autowiring failures are reported as {@link SchedulerException}.
  * </p>
  *
  * @see org.quartz.spi.JobFactory
@@ -52,13 +53,18 @@ public class SpringJobFactory implements JobFactory {
     }
 
     private Job createJobViaSpringAutowiring(Class<? extends Job> jobClass) throws SchedulerException {
+        AutowireCapableBeanFactory beanFactory;
         try {
-            // Use Spring's AutowireCapableBeanFactory to create and autowire the bean
-            AutowireCapableBeanFactory beanFactory = context.getAutowireCapableBeanFactory();
-            return beanFactory.createBean(jobClass);
-        } catch (Exception e) {
-            // Spring autowiring failed, fall back to reflection
+            beanFactory = context.getAutowireCapableBeanFactory();
+        } catch (IllegalStateException e) {
+            // The context cannot autowire beans, so create the job without injection
             return createJobViaReflection(jobClass);
+        }
+        try {
+            return beanFactory.createBean(jobClass);
+        } catch (BeansException e) {
+            throw new SchedulerException("Job class '" + jobClass.getName()
+                    + "' cannot be instantiated: Spring autowiring failed", e);
         }
     }
 
