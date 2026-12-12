@@ -8,6 +8,7 @@ import org.quartz.TriggerBuilder;
 import java.text.ParseException;
 import java.time.DateTimeException;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.TimeZone;
@@ -37,6 +38,14 @@ class CronExpressionParserTest {
     @Test
     void missingConfigurationUsesJvmTimezone() {
         assertEquals(TimeZone.getDefault(), build(new CronExpressionParser(null), "0 15 10 ? * *").getTimeZone());
+    }
+
+    @Test
+    void rejectsMissingExpressionsWithAClearMessage() {
+        for (String expression : Arrays.asList(null, "", " ")) {
+            IllegalArgumentException failure = assertThrows(IllegalArgumentException.class, () -> parser.parse(expression));
+            assertEquals("Cron expression must not be null or blank", failure.getMessage());
+        }
     }
 
     @Test
