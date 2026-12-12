@@ -29,7 +29,6 @@
         <jackson2.version>2.23.0</jackson2.version>
         <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
         <jakarta-inject.version>2.0.1.MR</jakarta-inject.version>
-        <jersey.version>4.0.3</jersey.version>
         <jetty.version>12.1.16</jetty.version>
         <junit.jupiter.version>6.1.3</junit.jupiter.version>
         <logback-access.version>2.0.16</logback-access.version>

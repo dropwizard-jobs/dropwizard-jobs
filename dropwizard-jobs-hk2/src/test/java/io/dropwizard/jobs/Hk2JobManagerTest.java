@@ -10,6 +10,7 @@ import java.util.Set;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
+import io.dropwizard.jobs.annotations.Every;
 import io.dropwizard.jobs.annotations.ListeningFor;
 import org.quartz.JobKey;
 import org.quartz.JobExecutionContext;
@@ -116,6 +117,40 @@ public class Hk2JobManagerTest {
         jobManager.stop();
         assertEquals(Set.of(JobKey.jobKey(EveryTestJob.class.getCanonicalName())), Set.copyOf(listener.jobs));
         assertEquals(List.of(), List.copyOf(listener.failures));
+    }
+
+    @Test
+    public void discoversJobsBoundOnlyToTheJobContractWithoutPriorLookup() throws Exception {
+        // Replace the pre-reified fixture with a fresh locator.
+        ServiceLocatorFactory.getInstance().destroy(locator);
+        locator = ServiceLocatorUtilities.createAndPopulateServiceLocator("contractOnlyLocator" + System.nanoTime());
+        ServiceLocatorUtilities.bind(locator, new AbstractBinder() {
+            @Override
+            protected void configure() {
+                bind(ContractOnlyTestJob.class).to(Job.class).in(Singleton.class);
+            }
+        });
+
+        jobManager = new Hk2JobManager(new TestConfig(), locator, BuilderHelper.createContractFilter(Job.class.getName()), null);
+        jobManager.start();
+
+        ContractOnlyTestJob job = (ContractOnlyTestJob) locator.getService(Job.class);
+        assertTrue(job.latch.await(2, TimeUnit.SECONDS));
+        assertTrue(jobManager.getScheduler().checkExists(JobKey.jobKey(ContractOnlyTestJob.class.getCanonicalName(), "contract-only")));
+    }
+
+    @Every("1h")
+    public static class ContractOnlyTestJob extends Job {
+        final CountDownLatch latch = new CountDownLatch(1);
+
+        public ContractOnlyTestJob() {
+            super("contract-only");
+        }
+
+        @Override
+        public void doJob(JobExecutionContext context) {
+            latch.countDown();
+        }
     }
 
     @ListeningFor(matcher = ListeningFor.MatcherType.JOB_NAME_EQUALS, value = "io.dropwizard.jobs.EveryTestJob")
