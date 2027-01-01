@@ -30,9 +30,12 @@ public class CronExpressionParser {
      *
      * @param cronExpression the modified cron format
      * @return the cron schedule with the timezone applied to it if needed
-     * @throws IllegalArgumentException if the timezone suffix is malformed
+     * @throws IllegalArgumentException if the expression is null or blank, or the timezone suffix is malformed
      */
     public CronScheduleBuilder parse(String cronExpression) {
+        if (cronExpression == null || cronExpression.isBlank()) {
+            throw new IllegalArgumentException("Cron expression must not be null or blank");
+        }
         String expression = cronExpression.trim();
         int timezoneStart = expression.indexOf('[');
         int timezoneEnd = expression.indexOf(']');
